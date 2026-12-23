@@ -33,7 +33,7 @@ To use your own MongoDB server, set the environment variable `MONGODB_URI` in th
 
 - React and Vite render the client. `src/main.jsx` owns application state, API requests and derived views. `src/Board.jsx` groups cards and handles drops. `src/Editor.jsx` manages the native dialog and forms. Inter and Lucide provide the typography and UI icons. Selected company marks in `src/logos.json` come from Simple Icons. All trademarks belong to their owners.
 - Express 5 runs on Node.js. `server/index.js` owns database startup and HTTP serving. `server/app.js` accepts a collection so tests can use an isolated database. The MongoDB driver stores one document per application.
-- `shared.js` supplies field options to the UI and the Zod schema. Dates are calendar strings in YYYY-MM-DD format. They sort lexicographically and display in local time. The UI waits for a successful server response before updating its copy of a record.
+- `shared.js` supplies field options to the UI and the Zod schema. Dates are calendar strings in YYYY-MM-DD format. They sort lexicographically. The board uses UTC for both parsing and display to preserve the selected day. The UI waits for a successful server response before updating its copy of a record.
 
 | Request | Result |
 | --- | --- |
@@ -78,10 +78,16 @@ This local demo has no login or user isolation. Keep it on loopback. The avatar 
 
 ## AI development experience
 
-Codex assisted with implementation, debugging, tests and documentation. Code0 2.3.7 was installed in VS Code and used to request a review of the three topics below. Claude required a separate login and the Copilot CLI was unavailable. No review response was received. These are independent test results. The Code0 activity log remains incomplete.
+Codex assisted with implementation, debugging, tests and documentation. The following reviews used the Code0 VS Code extension (version 2.3.7) with OpenRouter's free model option. The prompts described selected code and behavior. The suggestions were checked against the implementation and verified with automated tests. All four API tests and nine browser tests passed.
 
-| Review topic | Independent verification | Outcome |
-| --- | --- | --- |
-| PATCH validation | Send a valid stage change together with an unknown field and read the document back. | The API returned 400 and preserved the entire original record. |
-| Date display | Render March 8, 2026 in Los Angeles and Kolkata using Playwright browser contexts. | Both displayed March 8. |
-| Stage sorting | Switch between company and oldest-first order and inspect the Applied and Interview columns separately. | The expected companies stayed in each stage in the correct order. |
+### 1. Updating one field without losing data
+
+The API already rejected empty updates and unknown fields. Code0 suggested testing the smallest valid request as well. A [Supertest integration test](server/api.test.js) creates an application and sends only `{"company":"Acme"}` to PATCH. It compares the full response and a separate MongoDB read with the original record. Both checks passed. The company changed and all omitted fields retained their values, so the existing Zod validation and MongoDB `$set` update needed no change.
+
+### 2. Preserving the application date
+
+In the Pacific/Apia time zone, a card dated December 30, 2011 displayed December 31 when parsed at local midnight. Code0 reviewed the [UTC formatter](src/presentation.js) and recommended testing extreme offsets and daylight saving transitions. The fix keeps the readable month label on cards and the ISO date in storage. The [Playwright checks](tests/board.spec.js) confirmed the intended day in Apia, Kiritimati, Los Angeles and Kolkata, including a daylight saving transition and a year boundary.
+
+### 3. Keeping cards in a predictable order
+
+When two applications shared a date, their relative order depended on the API response. Code0 suggested using the application ID to break ties and reversing the input to test the result. The [comparator](src/presentation.js) now uses ascending IDs when the primary sort keys match. The [browser test](tests/board.spec.js) supplies the same three records in opposite orders and checks both date directions. Pine and Cedar stay in that order under Applied, and Elm remains under Interview.

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { MapPin, CalendarDays, Star, Plus, StickyNote } from "lucide-react";
 import logos from "./logos.json";
 import { stages } from "../shared";
+import { formatDate } from "./presentation";
 function Logo({ company }) {
   const name = company.toLowerCase();
   const icon = logos[name];
@@ -63,12 +64,7 @@ function Card({ job, edit, update }) {
         </span>
         <span className="date">
           <CalendarDays />
-          Applied{" "}
-          {new Date(job.date + "T00:00:00").toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
+          Applied {formatDate(job.date)}
           {job.notes && <StickyNote />}
         </span>
       </button>

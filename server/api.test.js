@@ -65,6 +65,18 @@ test("reject invalid fields and malformed requests before writing", async () => 
     .expect(413);
   assert.equal(await collection.countDocuments(), 0);
 });
+test("a one-field PATCH preserves every omitted field in MongoDB", async () => {
+  const { body } = await api.post(path).send(examples()[0]).expect(201);
+  const url = path + "/" + body._id;
+  const company = "Acme";
+  const expected = { ...body, company };
+  const response = await api.patch(url).send({ company }).expect(200);
+  assert.deepEqual(response.body, expected);
+  const _id = new ObjectId(body._id);
+  assert.deepEqual(await collection.findOne({ _id }), { ...expected, _id });
+  await api.delete(url).expect(204);
+});
+
 test("a mixed valid and unknown patch leaves the original record intact", async () => {
   const { body } = await api.post(path).send(examples()[0]).expect(201);
   const url = path + "/" + body._id;

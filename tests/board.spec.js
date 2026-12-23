@@ -90,7 +90,43 @@ test("company and date ordering are scoped to each stage", async ({ page }) => {
   await expect(applied).toHaveText(["Airbnb", "Vercel", "Spotify", "Linear"]);
   await expect(interview).toHaveText(["Dropbox", "Notion", "Figma"]);
 });
-for (const timezoneId of ["America/Los_Angeles", "Asia/Kolkata"]) {
+test("equal dates keep a consistent order when the API order changes", async ({
+  page,
+}) => {
+  const jobs = [
+    { _id: "03", company: "Cedar", stage: "Applied" },
+    { _id: "02", company: "Elm", stage: "Interview" },
+    { _id: "01", company: "Pine", stage: "Applied" },
+  ].map((job) => ({
+    ...job,
+    date: "2026-04-15",
+    role: "Developer",
+    location: "Delhi",
+    mode: "Remote",
+    type: "Full-time",
+    notes: "",
+    starred: false,
+  }));
+  let reversed = false;
+  await page.route("**/api/applications", (route) =>
+    route.fulfill({ json: reversed ? [...jobs].reverse() : jobs }),
+  );
+  for (const reverse of [false, true]) {
+    reversed = reverse;
+    await page.goto("/");
+    for (const sort of ["Newest first", "Oldest first"]) {
+      await page.getByLabel("Sort").selectOption(sort);
+      await expect(page.locator(".s0 .company")).toHaveText(["Pine", "Cedar"]);
+      await expect(page.locator(".s1 .company")).toHaveText(["Elm"]);
+    }
+  }
+});
+for (const [timezoneId, date, expected] of [
+  ["America/Los_Angeles", "2026-03-08", "Mar 8, 2026"],
+  ["Asia/Kolkata", "2026-03-08", "Mar 8, 2026"],
+  ["Pacific/Apia", "2011-12-30", "Dec 30, 2011"],
+  ["Pacific/Kiritimati", "2026-01-01", "Jan 1, 2026"],
+]) {
   test(
     "calendar date stays stable in " + timezoneId,
     async ({ browser, baseURL }) => {
@@ -98,10 +134,10 @@ for (const timezoneId of ["America/Los_Angeles", "Asia/Kolkata"]) {
       await page.route("**/api/applications", async (route) => {
         const response = await route.fetch();
         const [job] = await response.json();
-        await route.fulfill({ json: [{ ...job, date: "2026-03-08" }] });
+        await route.fulfill({ json: [{ ...job, date }] });
       });
       await page.goto("/");
-      await expect(page.locator(".date")).toContainText("Mar 8, 2026");
+      await expect(page.locator(".date")).toContainText(expected);
       await page.close();
     },
   );

@@ -18,6 +18,7 @@ import "./style.css";
 import { modes, types, stages } from "../shared";
 import Board from "./Board";
 import { Modal, Editor } from "./Editor";
+import { compareJobs } from "./presentation";
 
 async function request(method = "GET", id = "", data) {
   const response = await fetch("/api/applications" + (id ? "/" + id : ""), {
@@ -95,11 +96,7 @@ function App() {
         v.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   );
-  shown.sort((a, b) =>
-    sort === "Company A–Z"
-      ? a.company.localeCompare(b.company)
-      : a.date.localeCompare(b.date) * (sort === "Newest first" ? -1 : 1),
-  );
+  shown.sort((a, b) => compareJobs(a, b, sort));
   return (
     <>
       <header>
