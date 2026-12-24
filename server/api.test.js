@@ -84,3 +84,39 @@ test("a mixed valid and unknown patch leaves the original record intact", async 
   assert.deepEqual((await api.get(path)).body, [body]);
   await api.delete(url).expect(204);
 });
+
+test("hosted MongoDB separates browser boards", async () => {
+  const { default: handler, closeBackend } =
+    await import("../api/applications.js");
+  const { default: item } = await import("../api/applications/[id].js");
+  const express = (await import("express")).default;
+  const server = express();
+  server.all(path, handler);
+  server.all(path + "/:id", item);
+  const original = process.env.MONGODB_URI;
+  process.env.MONGODB_URI = db.getUri();
+  try {
+    const hosted = request(server);
+    const created = await hosted.post(path).send(examples()[0]).expect(201);
+    const cookie = created.headers["set-cookie"][0].split(";")[0];
+    const url = path + "/" + created.body._id;
+    assert.deepEqual((await hosted.get(path).expect(200)).body, []);
+    await hosted.patch(url).send({ stage: "Offer" }).expect(404);
+    await hosted.delete(url).expect(404);
+    assert.deepEqual((await hosted.get(path).set("Cookie", cookie)).body, [
+      created.body,
+    ]);
+    const updated = await hosted
+      .patch(url)
+      .set("Cookie", cookie)
+      .send({ stage: "Offer" })
+      .expect(200);
+    assert.equal(updated.body.stage, "Offer");
+    assert.equal(updated.body.owner, undefined);
+    await hosted.delete(url).set("Cookie", cookie).expect(204);
+  } finally {
+    await closeBackend();
+    if (original === undefined) delete process.env.MONGODB_URI;
+    else process.env.MONGODB_URI = original;
+  }
+});

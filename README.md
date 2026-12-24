@@ -6,6 +6,12 @@ Shortlist is a single-user job application tracker. It keeps roles, dates, inter
 
 [Mobile screenshot](docs/mobile.png)
 
+## Hosted demo
+
+The Vercel project builds from GitHub's `main` branch using the Vite preset and Node.js 22. With no database configured, each browser starts with sample data and saves edits to local storage. Clearing site data resets that demo. Use fictional information only.
+
+To enable hosted MongoDB, set `MONGODB_URI` in Vercel's server-side Production environment variables and redeploy. The functions in `api/` then use the Express API and the `shortlist.hostedApplications` collection. A secure browser cookie separates boards. A new browser starts empty and losing the cookie loses access. Browser-only records do not migrate automatically. The local setup below still uses MongoDB.
+
 ## Quick start
 
 Use Node.js 22.12 or later in the Node 22 line and npm. From the project root, run
@@ -74,11 +80,11 @@ Browser coverage includes creation, notes, drag and drop, reload, starring, sear
 
 ## Limitations
 
-This local demo has no login or user isolation. Keep it on loopback. The avatar is decorative. The board loads the entire collection and filters in memory, which suits a personal shortlist. Simultaneous edits from multiple tabs can overwrite one another. Insights shows current counts and does not reconstruct historical stage changes.
+The local server has no login or user isolation. Keep it on loopback. The avatar is decorative. The board loads the entire collection and filters in memory, which suits a personal shortlist. Simultaneous edits from multiple tabs can overwrite one another. Insights shows current counts and does not reconstruct historical stage changes.
 
 ## AI development experience
 
-Codex assisted with implementation, debugging, tests and documentation. The following reviews used the Code0 VS Code extension (version 2.3.7) with OpenRouter's free model option. The prompts described selected code and behavior. The suggestions were checked against the implementation and verified with automated tests. All four API tests and nine browser tests passed.
+Codex assisted with implementation, debugging, tests and documentation. The following reviews used the Code0 VS Code extension (version 2.3.7) with OpenRouter's free model option. The prompts described selected code and behavior. The suggestions were checked against the implementation and verified with automated tests. The Code0 review work passed four API tests and nine browser tests. A separate hosting test checks browser isolation in MongoDB.
 
 ### 1. Updating one field without losing data
 

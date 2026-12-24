@@ -24,17 +24,25 @@ export function createApp(collection) {
   app.use(express.json({ limit: "32kb" }));
   const route = "/api/applications";
   app.get(route, async (req, res) =>
-    res.json(await collection.find().sort({ _id: -1 }).toArray()),
+    res.json(
+      await collection
+        .find(req.scope || {}, { projection: { owner: 0 } })
+        .sort({ _id: -1 })
+        .toArray(),
+    ),
   );
   app.post(route, async (req, res) => {
     const data = application.parse(req.body);
-    const { insertedId } = await collection.insertOne(data);
+    const { insertedId } = await collection.insertOne({
+      ...data,
+      ...req.scope,
+    });
     res.status(201).json({ ...data, _id: insertedId });
   });
   app.param("id", (req, res, next, id) => {
     if (!ObjectId.isValid(id))
       return res.status(400).json({ error: "Invalid application ID." });
-    req.filter = { _id: new ObjectId(id) };
+    req.filter = { _id: new ObjectId(id), ...req.scope };
     next();
   });
   app.patch(route + "/:id", async (req, res) => {
@@ -42,7 +50,7 @@ export function createApp(collection) {
     const updated = await collection.findOneAndUpdate(
       req.filter,
       { $set: data },
-      { returnDocument: "after" },
+      { returnDocument: "after", projection: { owner: 0 } },
     );
     if (!updated)
       return res
@@ -65,15 +73,13 @@ export function createApp(collection) {
   app.use((err, req, res, next) => {
     if (err instanceof z.ZodError) {
       const issue = err.issues[0];
-      return res
-        .status(400)
-        .json({
-          error:
-            "Check " +
-            (issue.path[0] || "application fields") +
-            ". " +
-            issue.message,
-        });
+      return res.status(400).json({
+        error:
+          "Check " +
+          (issue.path[0] || "application fields") +
+          ". " +
+          issue.message,
+      });
     }
     if (err.type === "entity.parse.failed")
       return res.status(400).json({ error: "Invalid JSON." });

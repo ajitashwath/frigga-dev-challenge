@@ -19,6 +19,16 @@ import { modes, types, stages } from "../shared";
 import Board from "./Board";
 import { Modal, Editor } from "./Editor";
 import { compareJobs } from "./presentation";
+import { examples } from "../server/seed";
+
+const demoKey = "shortlist.demo.v1";
+function loadDemo() {
+  const stored = localStorage.getItem(demoKey);
+  if (stored !== null) return JSON.parse(stored);
+  const jobs = examples().map((job) => ({ ...job, _id: crypto.randomUUID() }));
+  localStorage.setItem(demoKey, JSON.stringify(jobs));
+  return jobs;
+}
 
 async function request(method = "GET", id = "", data) {
   const response = await fetch("/api/applications" + (id ? "/" + id : ""), {
@@ -41,6 +51,7 @@ const tabs = [
 ];
 function App() {
   const [jobs, setJobs] = useState(null);
+  const [demo, setDemo] = useState(false);
   const [tab, setTab] = useState(0);
   const [list, setList] = useState(false);
   const [modal, setModal] = useState(null);
@@ -51,7 +62,10 @@ function App() {
   const [filter, setFilter] = useState("");
   useEffect(() => {
     request()
-      .then(setJobs)
+      .then((result) => {
+        setDemo(result.demo === true);
+        setJobs(result.demo ? loadDemo() : result);
+      })
       .catch((e) => setError(e.message));
   }, []);
   function reset() {
@@ -69,14 +83,21 @@ function App() {
     setBusy(true);
     setError("");
     try {
-      const result = await request(method, id, data);
-      setJobs((current) =>
+      const result = demo
+        ? {
+            ...jobs.find((job) => job._id === id),
+            ...data,
+            _id: id || crypto.randomUUID(),
+          }
+        : await request(method, id, data);
+      const next =
         method === "DELETE"
-          ? current.filter((j) => j._id !== id)
+          ? jobs.filter((j) => j._id !== id)
           : id
-            ? current.map((j) => (j._id === id ? result : j))
-            : [result, ...current],
-      );
+            ? jobs.map((j) => (j._id === id ? result : j))
+            : [result, ...jobs];
+      if (demo) localStorage.setItem(demoKey, JSON.stringify(next));
+      setJobs(next);
       if (modal) {
         reset();
         if (method === "POST") setTab(0);
@@ -134,12 +155,14 @@ function App() {
             <h1>
               {["My applications", "Starred applications", "Insights"][tab]}
             </h1>
-            <p>
-              {tab === 2
-                ? "Current distribution across hiring stages."
-                : tab === 1
-                  ? "Keep your favorite opportunities in one place."
-                  : "Track and manage your job applications."}
+            <p className={demo ? "demo" : undefined}>
+              {demo
+                ? "Demo · Saved in this browser only"
+                : tab === 2
+                  ? "Current distribution across hiring stages."
+                  : tab === 1
+                    ? "Keep your favorite opportunities in one place."
+                    : "Track and manage your job applications."}
             </p>
           </div>
           <button disabled={!jobs} className="primary" onClick={() => edit({})}>

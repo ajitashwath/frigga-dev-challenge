@@ -557,8 +557,11 @@ footer {
   .title {
     margin: 23px 0 18px;
   }
-  .title p {
+  .title p:not(.demo) {
     display: none;
+  }
+  .title .demo {
+    font-size: 12px;
   }
   h1 {
     font-size: 22px;
